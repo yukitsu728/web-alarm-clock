@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alarm Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f14;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: #e8e8f0;
+    }
+
+    .card {
+      background: #1a1a24;
+      border: 1px solid #2a2a3a;
+      border-radius: 20px;
+      padding: 48px 56px;
+      width: 380px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+    }
+
+    /* 現在時刻 */
+    .current-time {
+      font-size: 3.2rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f0f0ff;
+      text-shadow: 0 0 30px rgba(120, 100, 255, 0.4);
+    }
+
+    .date-label {
+      font-size: 0.78rem;
+      color: #6060a0;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: -20px;
+    }
+
+    /* アラーム設定 */
+    .section-label {
+      font-size: 0.7rem;
+      color: #5050a0;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      align-self: flex-start;
+    }
+
+    .alarm-input {
+      width: 100%;
+      background: #0f0f18;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 1.6rem;
+      font-family: inherit;
+      font-weight: 600;
+      color: #a090ff;
+      text-align: center;
+      letter-spacing: 0.06em;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+
+    .alarm-input:focus {
+      border-color: #5545cc;
+      box-shadow: 0 0 0 3px rgba(85, 69, 204, 0.2);
+    }
+
+    /* アラーム一覧 */
+    .alarms-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 40px;
+    }
+
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f0f18;
+      border: 1px solid #2a2a40;
+      border-radius: 10px;
+      padding: 12px 16px;
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .alarm-item.ringing {
+      border-color: #ff6060;
+      box-shadow: 0 0 20px rgba(255, 80, 80, 0.3);
+      animation: pulse 0.6s ease infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 10px rgba(255, 80, 80, 0.2); }
+      to   { box-shadow: 0 0 30px rgba(255, 80, 80, 0.6); }
+    }
+
+    .alarm-time-text {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #c0b0ff;
+      letter-spacing: 0.06em;
+    }
+
+    .alarm-item.ringing .alarm-time-text {
+      color: #ff8080;
+    }
+
+    .alarm-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toggle-btn {
+      width: 40px;
+      height: 22px;
+      background: #2a2a4a;
+      border-radius: 11px;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .toggle-btn.active {
+      background: #5545cc;
+    }
+
+    .toggle-btn::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .toggle-btn.active::after {
+      transform: translateX(18px);
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #404060;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+
+    .delete-btn:hover {
+      color: #ff6060;
+      background: rgba(255, 80, 80, 0.1);
+    }
+
+    /* 追加ボタン */
+    .add-btn {
+      width: 100%;
+      background: #5545cc;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      font-weight: 600;
+      color: #fff;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .add-btn:hover { background: #6655dd; }
+    .add-btn:active { transform: scale(0.98); }
+
+    /* 鳴動中バナー */
+    .snooze-banner {
+      display: none;
+      width: 100%;
+      background: rgba(255, 60, 60, 0.12);
+      border: 1px solid rgba(255, 80, 80, 0.4);
+      border-radius: 10px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .snooze-banner.visible { display: block; }
+
+    .snooze-banner p {
+      font-size: 0.8rem;
+      color: #ff8080;
+      margin-bottom: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .snooze-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .snooze-actions button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: opacity 0.15s;
+    }
+
+    .snooze-actions button:hover { opacity: 0.85; }
+
+    .btn-snooze { background: #3a3a5a; color: #c0c0ff; }
+    .btn-stop   { background: #cc4444; color: #fff; }
+
+    .empty-hint {
+      font-size: 0.75rem;
+      color: #3a3a5a;
+      letter-spacing: 0.08em;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="current-time" id="currentTime">00:00:00</div>
+  <div class="date-label" id="currentDate">—</div>
+
+  <div class="snooze-banner" id="snoozeBanner">
+    <p>⏰ ALARM RINGING</p>
+    <div class="snooze-actions">
+      <button class="btn-snooze" onclick="snooze()">Snooze 5min</button>
+      <button class="btn-stop"   onclick="stopAll()">Stop</button>
+    </div>
+  </div>
+
+  <div class="section-label">Set Alarm</div>
+  <input class="alarm-input" type="time" id="alarmInput" />
+  <button class="add-btn" onclick="addAlarm()">+ Add Alarm</button>
+
+  <div class="section-label">Alarms</div>
+  <div class="alarms-list" id="alarmsList">
+    <span class="empty-hint">No alarms set</span>
+  </div>
+</div>
+
+<script>
+  // ---- 状態 ----
+  let alarms = JSON.parse(localStorage.getItem('alarms') || '[]');
+  // { id, time, active, snoozedUntil? }
+
+  let ringingIds = new Set();
+  let audioCtx = null;
+  let oscillators = [];
+
+  // ---- 現在時刻 ----
+  function tick() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    document.getElementById('currentTime').textContent = `${hh}:${mm}:${ss}`;
+
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    document.getElementById('currentDate').textContent =
+      `${days[now.getDay()]}  ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+    checkAlarms(now);
+  }
+
+  // ---- アラームチェック ----
+  function checkAlarms(now) {
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = now.getSeconds();
+    const nowHHMM = `${hh}:${mm}`;
+    const nowMs = now.getTime();
+
+    let anyRinging = false;
+
+    alarms.forEach(alarm => {
+      if (!alarm.active) return;
+
+      // スヌーズ中は時間が来るまでスキップ
+      if (alarm.snoozedUntil && nowMs < alarm.snoozedUntil) return;
+
+      if (alarm.time === nowHHMM && ss < 30) {
+        if (!ringingIds.has(alarm.id)) {
+          ringingIds.add(alarm.id);
+          startSound();
+        }
+        anyRinging = true;
+      }
+    });
+
+    if (!anyRinging && ringingIds.size > 0 && oscillators.length === 0) {
+      ringingIds.clear();
+    }
+
+    updateBanner(anyRinging || ringingIds.size > 0);
+    renderList();
+  }
+
+  // ---- サウンド (Web Audio API) ----
+  function startSound() {
+    if (oscillators.length > 0) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const freqs = [880, 1100, 880, 1100];
+    let delay = 0;
+
+    function beep(freq, start, duration) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, audioCtx.currentTime + start);
+      gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + start + 0.02);
+      gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + start + duration - 0.02);
+      osc.start(audioCtx.currentTime + start);
+      osc.stop(audioCtx.currentTime + start + duration);
+      oscillators.push(osc);
+    }
+
+    for (let i = 0; i < 12; i++) {
+      freqs.forEach((f, fi) => { beep(f, delay + fi * 0.18, 0.15); });
+      delay += freqs.length * 0.18 + 0.4;
+    }
+
+    setTimeout(() => { oscillators = []; }, (delay + 1) * 1000);
+  }
+
+  function stopSound() {
+    oscillators.forEach(o => { try { o.stop(); } catch(e) {} });
+    oscillators = [];
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+  }
+
+  // ---- バナー ----
+  function updateBanner(show) {
+    document.getElementById('snoozeBanner').classList.toggle('visible', show);
+  }
+
+  // ---- アラーム追加 ----
+  function addAlarm() {
+    const val = document.getElementById('alarmInput').value;
+    if (!val) { alert('時間を選んでな！'); return; }
+    const id = Date.now();
+    alarms.push({ id, time: val, active: true });
+    save();
+    renderList();
+  }
+
+  // ---- スヌーズ ----
+  function snooze() {
+    stopSound();
+    const snoozeMs = 5 * 60 * 1000;
+    ringingIds.forEach(id => {
+      const alarm = alarms.find(a => a.id === id);
+      if (alarm) alarm.snoozedUntil = Date.now() + snoozeMs;
+    });
+    ringingIds.clear();
+    updateBanner(false);
+    save();
+    renderList();
+  }
+
+  // ---- 全停止 ----
+  function stopAll() {
+    stopSound();
+    ringingIds.forEach(id => {
+      const alarm = alarms.find(a => a.id === id);
+      if (alarm) alarm.active = false;
+    });
+    ringingIds.clear();
+    updateBanner(false);
+    save();
+    renderList();
+  }
+
+  // ---- トグル ----
+  function toggleAlarm(id) {
+    const alarm = alarms.find(a => a.id === id);
+    if (!alarm) return;
+    alarm.active = !alarm.active;
+    if (!alarm.active) {
+      ringingIds.delete(id);
+      if (ringingIds.size === 0) stopSound();
+    }
+    save();
+    renderList();
+  }
+
+  // ---- 削除 ----
+  function deleteAlarm(id) {
+    alarms = alarms.filter(a => a.id !== id);
+    ringingIds.delete(id);
+    if (ringingIds.size === 0) stopSound();
+    save();
+    renderList();
+  }
+
+  // ---- 保存 ----
+  function save() {
+    localStorage.setItem('alarms', JSON.stringify(alarms));
+  }
+
+  // ---- 描画 ----
+  function renderList() {
+    const el = document.getElementById('alarmsList');
+    if (alarms.length === 0) {
+      el.innerHTML = '<span class="empty-hint">No alarms set</span>';
+      return;
+    }
+    el.innerHTML = alarms.map(alarm => `
+      <div class="alarm-item ${ringingIds.has(alarm.id) ? 'ringing' : ''}">
+        <span class="alarm-time-text">${alarm.time}</span>
+        <div class="alarm-right">
+          <button class="toggle-btn ${alarm.active ? 'active' : ''}"
+                  onclick="toggleAlarm(${alarm.id})" title="${alarm.active ? 'ON' : 'OFF'}"></button>
+          <button class="delete-btn" onclick="deleteAlarm(${alarm.id})">✕</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ---- 起動 ----
+  renderList();
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>
